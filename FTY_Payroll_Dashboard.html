@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POONGIN GROUP - Monthly Payroll Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI',Arial,sans-serif; background:#0f172a; color:#e2e8f0; }
+.header { background:linear-gradient(135deg,#1e293b,#334155); padding:20px 30px; border-bottom:3px solid #f59e0b; display:flex; justify-content:space-between; align-items:center; }
+.header h1 { font-size:22px; color:#f8fafc; letter-spacing:1px; }
+.header .sub { font-size:13px; color:#94a3b8; }
+.header .badge { background:#f59e0b; color:#0f172a; padding:4px 14px; border-radius:4px; font-weight:700; font-size:13px; }
+.container { max-width:1600px; margin:0 auto; padding:20px; }
+
+/* KPI Cards */
+.kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:20px; }
+.kpi { background:#1e293b; border-radius:8px; padding:16px; border-left:4px solid #3b82f6; }
+.kpi.warn { border-left-color:#f59e0b; }
+.kpi.danger { border-left-color:#ef4444; }
+.kpi.success { border-left-color:#10b981; }
+.kpi .label { font-size:11px; color:#94a3b8; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; }
+.kpi .value { font-size:24px; font-weight:700; color:#f8fafc; }
+.kpi .delta { font-size:12px; margin-top:4px; }
+.kpi .delta.up { color:#ef4444; }
+.kpi .delta.down { color:#10b981; }
+
+/* Section */
+.section { margin-bottom:24px; }
+.section-title { font-size:15px; font-weight:700; color:#f59e0b; margin-bottom:12px; padding-left:10px; border-left:3px solid #f59e0b; }
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+.card { background:#1e293b; border-radius:8px; padding:16px; }
+.card h3 { font-size:13px; color:#94a3b8; margin-bottom:12px; text-transform:uppercase; letter-spacing:0.5px; }
+.chart-container { position:relative; width:100%; }
+.chart-container.h300 { height:300px; }
+.chart-container.h350 { height:350px; }
+.chart-container.h400 { height:400px; }
+
+/* Table */
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th { background:#334155; color:#f59e0b; padding:8px 6px; text-align:right; font-weight:600; white-space:nowrap; }
+th:first-child { text-align:left; }
+td { padding:7px 6px; text-align:right; border-bottom:1px solid #334155; }
+td:first-child { text-align:left; color:#f8fafc; font-weight:600; }
+tr:hover td { background:#334155; }
+.highlight { color:#f59e0b; font-weight:700; }
+.red { color:#ef4444; }
+.green { color:#10b981; }
+.blue { color:#3b82f6; }
+
+/* VN/ID labels */
+.tag { display:inline-block; padding:2px 6px; border-radius:3px; font-size:10px; font-weight:700; margin-right:4px; }
+.tag-vn { background:#059669; color:white; }
+.tag-id { background:#dc2626; color:white; }
+
+/* Tabs */
+.tabs { display:flex; gap:4px; margin-bottom:16px; }
+.tab { padding:8px 16px; background:#334155; border-radius:6px 6px 0 0; cursor:pointer; font-size:12px; font-weight:600; color:#94a3b8; }
+.tab.active { background:#f59e0b; color:#0f172a; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+.footer { text-align:center; padding:20px; color:#475569; font-size:11px; border-top:1px solid #334155; margin-top:20px; }
+
+/* ===== Mobile / Tablet Responsive ===== */
+@media (max-width: 1200px) {
+  .kpi-row { grid-template-columns: repeat(3, 1fr); }
+  .grid-3 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .card[style*="grid-column:span 2"] { grid-column: span 1 !important; }
+  .header { flex-direction: column; gap: 10px; text-align: center; }
+  .header h1 { font-size: 18px; }
+  table { font-size: 11px; }
+  th, td { padding: 5px 4px; }
+}
+@media (max-width: 600px) {
+  .kpi-row { grid-template-columns: 1fr; }
+  .kpi .value { font-size: 20px; }
+  .container { padding: 10px; }
+  .section-title { font-size: 13px; }
+  .card { padding: 10px; }
+  .card h3 { font-size: 11px; }
+  #heatmapContainer { overflow-x: scroll; -webkit-overflow-scrolling: touch; }
+}
+/* Touch-friendly buttons */
+@media (pointer: coarse) {
+  button { min-height: 36px; min-width: 44px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>POONGIN GROUP — Factory Payroll Dashboard</h1>
+    <div class="sub">Data: 2025 JAN~NOV + 2026 JAN | Source: FTY_Monthly Payroll_260224.xlsx</div>
+  </div>
+  <div class="badge">CEO REPORT</div>
+</div>
+
+<div class="container">
+
+<!-- KPI Summary -->
+<div class="kpi-row" id="kpiRow"></div>
+
+<!-- Section 1: Factory Comparison -->
+<div class="section">
+  <div class="section-title">1. 법인별 1인당 인건비 비교 (VN vs ID)</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>1인당 평균 급여 비교 (USD)</h3>
+      <div class="chart-container h350"><canvas id="chartAvgSalary"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>법인별 인건비 종합 비교표</h3>
+      <div style="overflow-x:auto;" id="tableSummary"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 2: Cost Structure -->
+<div class="section">
+  <div class="section-title">2. 인건비 구조 분석 — 기본급 / OT / 수당 비중</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>법인별 인건비 구성 (2026 JAN)</h3>
+      <div class="chart-container h350"><canvas id="chartCostStructure"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>OT 비중 vs 생산인력 비율</h3>
+      <div class="chart-container h350"><canvas id="chartOTvsProd"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 3: Headcount Trend -->
+<div class="section">
+  <div class="section-title">3. 인원 추이 (2025 월별 → 2026 JAN)</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>월별 인원 추이 (HEADCOUNT)</h3>
+      <div class="chart-container h350"><canvas id="chartHeadcount"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>HEADCOUNT vs AVG WORKER 괴리 (실근무율)</h3>
+      <div class="chart-container h350"><canvas id="chartAttendance"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 4: Salary Trend -->
+<div class="section">
+  <div class="section-title">4. 평균급여 추이 + YoY 비교</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>법인별 월별 평균급여 추이 (2025)</h3>
+      <div class="chart-container h350"><canvas id="chartSalaryTrend"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>2025 평균 vs 2026 JAN — 인건비 상승률</h3>
+      <div class="chart-container h350"><canvas id="chartYoY"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 5: Salary Distribution Heatmap -->
+<div class="section">
+  <div class="section-title">5. 급여 분포 히트맵 — 법인별 급여구간 인원 집중도</div>
+  <div class="card">
+    <h3>전 법인 급여 분포 히트맵 (2026 JAN) — 색 농도 = 인원 집중도</h3>
+    <div id="heatmapContainer" style="overflow-x:auto;"></div>
+  </div>
+  <div class="grid-2" style="margin-top:16px;">
+    <div class="card">
+      <h3>법인별 급여 집중구간 요약</h3>
+      <div id="tablePeakRange"></div>
+    </div>
+    <div class="card">
+      <h3>VN vs ID 급여 분포 비교 (비율 기준)</h3>
+      <div class="chart-container h300"><canvas id="chartDistCompare"></canvas></div>
+    </div>
+  </div>
+  <div style="margin-top:16px;">
+    <div class="card">
+      <h3>공장별 급여 분포 (비율 기준) — 법인 + 부서 필터</h3>
+      <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;align-items:center;" id="ftyFilterBtns">
+        <span style="font-size:10px;color:#64748b;font-weight:600;margin-right:4px;">법인:</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap;align-items:center;" id="deptFilterBtns">
+        <span style="font-size:10px;color:#64748b;font-weight:600;margin-right:4px;">부서:</span>
+      </div>
+      <div class="chart-container h400"><canvas id="chartDistByFactory"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 6: Production Ratio -->
+<div class="section">
+  <div class="section-title">6. 생산 / 비생산 / 오피스 인력 비율</div>
+  <div class="grid-3">
+    <div class="card" style="grid-column:span 2">
+      <h3>법인별 인력 구성 비율</h3>
+      <div class="chart-container h300"><canvas id="chartProdRatio"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>비생산 비율 상세</h3>
+      <div id="tableNonProd"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Section 7: Company Cost Breakdown -->
+<div class="section">
+  <div class="section-title">7. 총 인건비 (COMPANY COST) 법인별 규모</div>
+  <div class="grid-2">
+    <div class="card">
+      <h3>법인별 총 인건비 규모 (2025 평균 월)</h3>
+      <div class="chart-container h350"><canvas id="chartTotalCost"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>회사부담 vs 근로자공제 비율</h3>
+      <div class="chart-container h350"><canvas id="chartDeductRatio"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">POONGIN GROUP — Monthly Payroll Analysis Dashboard | Generated 2026-02-24 | Confidential</div>
+</div>
+
+<script>
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = '#334155';
+Chart.defaults.font.family = "'Segoe UI',Arial,sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.padding = 10;
+
+const FTY_LIST = ['PI12','PI3','PI5','PIT','DN','QT','PESAT','HJ','PIM'];
+const VN_FTY = ['PI12','PI3','PI5','PIT','DN','QT'];
+const ID_FTY = ['PESAT','HJ','PIM'];
+const MONTHS = ['JAN','FEB','MAR','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov'];
+
+const COLORS = {
+  PI12:'#3b82f6', PI3:'#60a5fa', PI5:'#93c5fd', PIT:'#2563eb',
+  DN:'#06b6d4', QT:'#22d3ee',
+  PESAT:'#f59e0b', HJ:'#fbbf24', PIM:'#f97316'
+};
+
+// ==================== RAW DATA ====================
+const payroll = {
+  TOTAL: {
+    'AVERAGE SALARY': {2025:[383.09,370.89,371.40,386.40,397.83,385.37,378.98,352.93,369.36,407.76,393.58,null,null,381.73], 2026:[403.12]},
+    'HEADCOUNT': {2025:[10228,10462,10527,11051,11230,11229,11341,11386,11351,11543,11544,null,null,11081], 2026:[11463]},
+    'AVG WORKER': {2025:[9451,9686,9769,9542,10315,10402,10261,10804,10718,10949,11050,null,null,10268], 2026:[10991]},
+  },
+  PI12: {
+    'AVG SALARY': {2025:[468.91,459.42,423.92,432.52,498.60,515.17,498.58,475.41,465.13,583.28,504.35,null,null,484.12], 2026:[577.33]},
+    'HEADCOUNT': {2025:[1255,1268,1265,1263,1261,1265,1256,1222,1214,1228,1224,null,null,1247], 2026:[1212]},
+    'AVG WORKER': {2025:[1176,1213,1213,1105,1188,1199,1205,1144,1130,1135,1168,null,null,1171], 2026:[1168]},
+    'BASIC SALARY': {2025:[304878,289424,281972,301017,316233,316453,306068,301453,296619,324363,311282,null,null,304160], 2026:[392145]},
+    'OVERTIME': {2025:[108759,112714,79988,68662,118453,135668,130437,105416,101744,197011,119913,null,null,116797], 2026:[118653]},
+    'ALLOWANCE': {2025:[42297,38459,35704,38025,39779,42118,38918,38655,37975,42413,38948,null,null,39390], 2026:[47804]},
+    'CONTRACT SALARY': {2025:[455934,440597,397664,407704,474465,494239,475423,445524,436338,563787,470143,null,null,460347], 2026:[558602]},
+    'COMPANY COST': {2025:[553147,533654,482379,492782,576571,599285,576960,535753,520437,677019,566831,null,null,555892], 2026:[672282]},
+  },
+  PI3: {
+    'AVG SALARY': {2025:[483.22,459.47,445.24,440.31,482.96,472.91,502.36,479.06,437.97,567.24,487.97,null,null,478.07], 2026:[507.79]},
+    'HEADCOUNT': {2025:[1356,1410,1432,1498,1494,1506,1535,1560,1553,1555,1570,null,null,1497], 2026:[1513]},
+    'AVG WORKER': {2025:[1293,1365,1380,1343,1419,1424,1424,1476,1457,1462,1460,null,null,1409], 2026:[1460]},
+    'BASIC SALARY': {2025:[402746,395485,388803,400076,432145,427979,447789,459310,406849,478139,436389,null,null,425065], 2026:[449736]},
+    'OVERTIME': {2025:[101037,85574,70652,55610,91746,77543,113379,96411,66389,224155,99082,null,null,98144], 2026:[95102]},
+    'ALLOWANCE': {2025:[43131,40497,39195,40759,43274,44225,48148,49103,46260,44753,43901,null,null,43931], 2026:[47960]},
+    'CONTRACT SALARY': {2025:[546914,521556,498650,496445,567165,549747,609316,604824,519498,747047,579372,null,null,567140], 2026:[592798]},
+    'COMPANY COST': {2025:[655313,625010,597753,595024,678843,656671,726665,723427,622085,830082,693073,null,null,672904], 2026:[711773]},
+  },
+  PI5: {
+    'AVG SALARY': {2025:[416.33,391.72,366.84,385.43,430.87,405.20,395.60,388.81,382.56,435.33,398.83,null,null,414.32], 2026:[458.47]},
+    'HEADCOUNT': {2025:[818,820,837,848,860,855,849,845,845,861,840,null,null,844], 2026:[842]},
+    'AVG WORKER': {2025:[766,786,795,730,812,815,800,797,779,815,803,null,null,791], 2026:[803]},
+    'BASIC SALARY': {2025:[219543,213668,204925,208459,250485,232606,224018,222780,215174,234858,222140,null,null,222605], 2026:[249965]},
+    'OVERTIME': {2025:[60178,48082,40694,38798,62499,51651,50820,45660,47555,84839,47925,null,null,52518], 2026:[56792]},
+    'ALLOWANCE': {2025:[20048,18695,17395,17972,19655,20193,18990,18973,18525,19768,17973,null,null,18927], 2026:[21279]},
+    'CONTRACT SALARY': {2025:[299769,280445,263014,265229,332639,304450,293828,287413,281254,339465,288038,null,null,294050], 2026:[328036]},
+    'COMPANY COST': {2025:[340639,318945,299555,306893,370644,346117,335862,328382,321279,387519,335024,null,null,335351], 2026:[378140]},
+  },
+  PIT: {
+    'AVG SALARY': {2025:[520.65,480.79,470.67,546.38,520.06,491.86,476.00,474.20,478.56,587.17,514.79,null,null,514.65], 2026:[516.55]},
+    'HEADCOUNT': {2025:[636,641,659,710,725,738,738,731,738,770,730,null,null,728], 2026:[730]},
+    'AVG WORKER': {2025:[588,608,616,574,662,674,638,688,688,709,713,null,null,651], 2026:[713]},
+    'BASIC SALARY': {2025:[175399,173016,174461,195555,203792,201289,191804,195063,195427,221527,194479,null,null,192892], 2026:[208779]},
+    'OVERTIME': {2025:[69879,56139,52003,67766,65989,59271,53975,49755,55032,94652,60345,null,null,62255], 2026:[49932]},
+    'ALLOWANCE': {2025:[17416,16591,14813,17247,18303,16908,16362,17271,16694,18131,16260,null,null,16909], 2026:[17508]},
+    'CONTRACT SALARY': {2025:[262694,245746,241277,280568,288084,277468,262141,262089,267153,334310,270934,null,null,272042], 2026:[276219]},
+    'COMPANY COST': {2025:[331159,308514,310167,388192,376791,363006,351316,346374,353490,452616,375935,null,null,359778], 2026:[377087]},
+  },
+  DN: {
+    'AVG SALARY': {2025:[369.16,362.45,379.42,376.95,395.98,382.71,379.99,344.99,365.24,432.42,356.11,null,null,404.13], 2026:[446.29]},
+    'HEADCOUNT': {2025:[655,640,642,658,687,688,693,689,686,695,687,null,null,675], 2026:[656]},
+    'AVG WORKER': {2025:[630,597,621,586,628,644,605,650,643,651,617,null,null,625], 2026:[617]},
+    'BASIC SALARY': {2025:[139978,135120,145539,143285,150756,147734,139755,137698,142893,162085,144206,null,null,144459], 2026:[175012]},
+    'OVERTIME': {2025:[43073,36032,43116,39362,49736,45116,48614,26920,32543,72814,26989,null,null,42211], 2026:[42048]},
+    'ALLOWANCE': {2025:[21571,19802,20449,20775,21296,20954,21103,20621,19909,21321,19770,null,null,20688], 2026:[20977]},
+    'CONTRACT SALARY': {2025:[204622,190954,209104,203422,221788,213804,209472,185239,195345,256220,190965,null,null,207358], 2026:[238037]},
+    'COMPANY COST': {2025:[241857,226233,247440,248048,271974,263252,262697,237624,249999,300395,244818,null,null,254031], 2026:[292768]},
+  },
+  QT: {
+    'AVG SALARY': {2025:[299.16,319.21,327.79,299.88,303.97,313.27,303.47,291.01,323.83,510.82,382.15,null,null,379.50], 2026:[450.39]},
+    'HEADCOUNT': {2025:[94,103,112,186,223,225,244,267,275,299,324,null,null,214], 2026:[324]},
+    'AVG WORKER': {2025:[73,89,105,117,172,197,217,253,261,289,325,null,null,191], 2026:[325]},
+    'BASIC SALARY': {2025:[15543,17823,19757,25977,32893,35131,37459,39779,45137,67524,57143,null,null,35833], 2026:[70736]},
+    'OVERTIME': {2025:[4143,6236,7157,6060,7766,8653,5818,5032,8050,28948,15965,null,null,9439], 2026:[17653]},
+    'ALLOWANCE': {2025:[1478,1598,1740,2361,2951,3204,3373,3697,4041,4843,4821,null,null,3101], 2026:[5825]},
+    'CONTRACT SALARY': {2025:[21164,25657,28654,34398,43610,46988,46650,48508,57228,101315,77929,null,null,48373], 2026:[94214]},
+    'COMPANY COST': {2025:[28122,32883,36729,55614,67827,70373,74104,77701,89173,152649,123876,null,null,73550], 2026:[146026]},
+  },
+  PESAT: {
+    'AVG SALARY': {2025:[308.27,302.80,335.03,349.60,324.72,303.80,310.56,278.27,303.45,310.07,330.15,null,null,323.43], 2026:[327.01]},
+    'HEADCOUNT': {2025:[1608,1643,1659,1747,1783,1752,1759,1732,1694,1758,1737,null,null,1716], 2026:[1852]},
+    'AVG WORKER': {2025:[1407,1442,1454,1485,1665,1641,1572,1704,1696,1741,1791,null,null,1600], 2026:[1791]},
+    'BASIC SALARY': {2025:[308037,303825,345103,368149,358966,327429,334453,312131,333025,348997,382427,null,null,338413], 2026:[382736]},
+    'OVERTIME': {2025:[31099,32052,51447,53534,44137,37247,44254,19653,22539,30085,38000,null,null,36732], 2026:[43449]},
+    'ALLOWANCE': {2025:[22498,22149,26076,29016,25724,23497,25045,19724,22227,25042,27447,null,null,24404], 2026:[29107]},
+    'CONTRACT SALARY': {2025:[361634,358026,422626,450699,428827,388173,403752,351508,377791,404124,447874,null,null,399549], 2026:[455292]},
+    'COMPANY COST': {2025:[495628,489822,575988,615530,588037,530944,550949,474434,514508,548979,606902,null,null,544884], 2026:[605293]},
+  },
+  HJ: {
+    'AVG SALARY': {2025:[304.99,309.50,356.41,345.68,348.68,319.31,299.51,291.37,320.64,330.11,358.32,null,null,334.96], 2026:[332.25]},
+    'HEADCOUNT': {2025:[2629,2685,2703,2809,2887,2880,2919,2942,2951,2983,3052,null,null,2858], 2026:[2894]},
+    'AVG WORKER': {2025:[2405,2455,2460,2447,2561,2578,2592,2833,2823,2866,2776,null,null,2618], 2026:[2776]},
+    'BASIC SALARY': {2025:[539994,559988,640770,641891,654810,614419,576113,574653,619618,638050,690098,null,null,613855], 2026:[636946]},
+    'OVERTIME': {2025:[60200,63397,98379,66963,91193,67556,51040,41373,46684,59048,76175,null,null,65637], 2026:[81000]},
+    'ALLOWANCE': {2025:[41453,46038,49662,50069,51127,47600,47117,39766,43660,46289,50756,null,null,46685], 2026:[49553]},
+    'CONTRACT SALARY': {2025:[641647,669423,788811,758923,797130,729575,674270,655792,709962,743387,817029,null,null,726177], 2026:[767499]},
+    'COMPANY COST': {2025:[801727,833700,979783,955193,1000529,913843,845990,818948,882897,927665,1019430,null,null,907064], 2026:[962207]},
+  },
+  PIM: {
+    'AVG SALARY': {2025:[207.57,230.23,278.89,266.81,254.67,240.76,222.46,195.10,217.13,252.91,266.15,null,null,244.19], 2026:[260.64]},
+    'HEADCOUNT': {2025:[1177,1252,1218,1332,1310,1320,1348,1398,1395,1394,1380,null,null,1366], 2026:[1440]},
+    'AVG WORKER': {2025:[1112,1131,1125,1154,1208,1231,1207,1259,1241,1282,1338,null,null,1208], 2026:[1338]},
+    'BASIC SALARY': {2025:[175746,199768,243879,248610,228447,218395,209267,191698,193870,220424,241997,null,null,215464], 2026:[233973]},
+    'OVERTIME': {2025:[14153,16759,23990,16649,17780,14428,11826,11424,14637,17508,21461,null,null,16420], 2026:[25700]},
+    'ALLOWANCE': {2025:[13654,14564,17098,16926,15798,15170,14577,13476,13752,14849,16340,null,null,15110], 2026:[17666]},
+    'CONTRACT SALARY': {2025:[203553,231091,284967,282185,262025,247993,235670,216598,222259,252781,279798,null,null,246994], 2026:[277339]},
+    'COMPANY COST': {2025:[244492,280780,345218,339694,330757,303651,284993,264116,278455,312416,352671,null,null,303386], 2026:[375275]},
+  }
+};
+
+// Department Data
+const deptData = {
+  PI12: {prod:72.1, nonprod:23.8, office:4.1},
+  PI3:  {prod:77.9, nonprod:18.9, office:3.1},
+  PI5:  {prod:80.3, nonprod:17.3, office:2.4},
+  PIT:  {prod:63.7, nonprod:31.4, office:4.9},
+  DN:   {prod:64.8, nonprod:29.2, office:6.0},
+  QT:   {prod:75.2, nonprod:19.6, office:5.3},
+  PESAT:{prod:72.3, nonprod:25.8, office:1.9},
+  HJ:   {prod:82.8, nonprod:15.7, office:1.5},
+  PIM:  {prod:62.4, nonprod:35.8, office:1.8}
+};
+
+// Salary Distribution
+const salaryDist = {
+  PI12:[18,0,0,1,1,2,3,16,7,26,27,30,65,97,143,191,142,101,47,50,29,32,27,23,24,28,13,8,10,2,5,2,1,4,37],
+  PI3:[37,1,0,0,1,1,4,9,8,25,37,101,252,388,269,106,64,52,28,15,16,11,8,5,7,2,4,3,4,1,5,3,5,6,35],
+  PI5:[28,1,2,3,1,9,18,36,36,24,88,125,248,81,35,30,15,15,23,8,14,8,6,7,1,4,2,2,3,0,2,2,2,2,20],
+  PIT:[8,1,2,5,0,13,6,5,18,28,44,63,58,75,101,120,64,37,9,11,6,10,1,3,1,4,2,4,3,3,4,5,3,0,19],
+  DN:[20,3,4,3,3,10,19,39,63,80,110,90,57,40,31,8,7,7,5,9,5,2,8,4,6,3,1,1,0,0,0,0,3,0,15],
+  QT:[21,3,3,1,5,4,5,8,26,26,39,76,58,30,8,3,3,4,2,6,6,3,4,3,2,0,0,0,2,1,0,0,0,1,4],
+  PESAT:[56,18,10,14,8,26,479,672,404,53,30,11,11,11,6,4,2,4,4,8,1,3,0,2,1,4,0,1,0,0,0,0,0,2,7],
+  HJ:[119,30,13,25,13,19,94,1219,1416,177,37,19,15,36,10,10,8,7,5,3,3,0,0,2,2,3,0,0,0,1,0,0,0,1,6],
+  PIM:[93,6,17,165,988,15,52,33,14,15,7,4,7,2,1,7,1,2,2,0,0,0,0,0,1,1,0,0,1,0,1,1,0,2,2]
+};
+const salaryRanges = [150,175,200,225,250,275,300,325,350,375,400,425,450,475,500,525,550,575,600,625,650,675,700,725,750,775,800,825,850,875,900,925,950,975,1000];
+
+// ==================== HELPER FUNCTIONS ====================
+function fmt(n, d=0) { if(n==null) return '-'; return n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function pct(n) { return (n*100).toFixed(1)+'%'; }
+
+// ==================== KPI CARDS ====================
+(function(){
+  const totalAvg2025 = 381.73;
+  const totalAvg2026 = 403.12;
+  const totalHC2025 = 11081;
+  const totalHC2026 = 11463;
+  const avgChange = ((totalAvg2026-totalAvg2025)/totalAvg2025*100).toFixed(1);
+  const hcChange = ((totalHC2026-totalHC2025)/totalHC2025*100).toFixed(1);
+
+  // VN avg
+  const vnAvg2025 = (484.12*1247+478.07*1497+414.32*844+514.65*728+404.13*675+379.50*214)/(1247+1497+844+728+675+214);
+  const vnAvg2026 = (577.33*1212+507.79*1513+458.47*842+516.55*730+446.29*656+450.39*324)/(1212+1513+842+730+656+324);
+  const vnChange = ((vnAvg2026-vnAvg2025)/vnAvg2025*100).toFixed(1);
+
+  // ID avg
+  const idAvg2025 = (323.43*1716+334.96*2858+244.19*1366)/(1716+2858+1366);
+  const idAvg2026 = (327.01*1852+332.25*2894+260.64*1440)/(1852+2894+1440);
+  const idChange = ((idAvg2026-idAvg2025)/idAvg2025*100).toFixed(1);
+
+  const kpis = [
+    {label:'그룹 전체 평균급여 (2026.1)', value:'$'+fmt(totalAvg2026,0), delta:'+'+avgChange+'% vs 2025 avg', cls:'warn', up:true},
+    {label:'그룹 전체 인원 (2026.1)', value:fmt(totalHC2026), delta:'+'+hcChange+'% vs 2025 avg', cls:'', up:true},
+    {label:'베트남 평균급여 (2026.1)', value:'$'+fmt(vnAvg2026,0), delta:'+'+vnChange+'% vs 2025', cls:'warn', up:true},
+    {label:'인도네시아 평균급여 (2026.1)', value:'$'+fmt(idAvg2026,0), delta:'+'+idChange+'% vs 2025', cls:'success', up:true},
+    {label:'VN-ID 급여 격차', value:'$'+(vnAvg2026-idAvg2026).toFixed(0), delta:'VN이 '+(vnAvg2026/idAvg2026).toFixed(1)+'배', cls:'danger', up:false},
+  ];
+  let html='';
+  kpis.forEach(k=>{
+    html+=`<div class="kpi ${k.cls}"><div class="label">${k.label}</div><div class="value">${k.value}</div><div class="delta ${k.up?'up':''}">${k.delta}</div></div>`;
+  });
+  document.getElementById('kpiRow').innerHTML=html;
+})();
+
+// ==================== CHART 1: Average Salary Comparison ====================
+new Chart(document.getElementById('chartAvgSalary'),{
+  type:'bar',
+  data:{
+    labels: FTY_LIST,
+    datasets:[
+      {label:'2025 평균',data:[484.12,478.07,414.32,514.65,404.13,379.50,323.43,334.96,244.19],backgroundColor:'rgba(59,130,246,0.5)',borderColor:'#3b82f6',borderWidth:1},
+      {label:'2026 JAN',data:[577.33,507.79,458.47,516.55,446.29,450.39,327.01,332.25,260.64],backgroundColor:'rgba(245,158,11,0.7)',borderColor:'#f59e0b',borderWidth:1}
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{position:'top'},
+      tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+ctx.parsed.y.toFixed(0)}}
+    },
+    scales:{
+      y:{beginAtZero:true, title:{display:true,text:'USD/person/month'}},
+      x:{ticks:{callback:function(v,i){const f=FTY_LIST[i]; return (VN_FTY.includes(f)?'🇻🇳 ':'🇮🇩 ')+f;}}}
+    }
+  }
+});
+
+// ==================== TABLE: Summary ====================
+(function(){
+  let html='<table><tr><th>법인</th><th>국가</th><th>인원<br>(26.1)</th><th>평균급여<br>(25AVG)</th><th>평균급여<br>(26.1)</th><th>변화율</th><th>OT비중<br>(25AVG)</th><th>생산비율</th><th>월 총인건비<br>(25AVG, $K)</th></tr>';
+  FTY_LIST.forEach(f=>{
+    const isVN = VN_FTY.includes(f);
+    const avg25 = payroll[f]['AVG SALARY']?.[2025]?.[13] || 0;
+    const avg26 = payroll[f]['AVG SALARY']?.[2026]?.[0] || 0;
+    const chg = ((avg26-avg25)/avg25*100).toFixed(1);
+    const hc = payroll[f]['HEADCOUNT']?.[2026]?.[0] || 0;
+    const ot25 = payroll[f]['OVERTIME']?.[2025]?.[13] || 0;
+    const ct25 = payroll[f]['CONTRACT SALARY']?.[2025]?.[13] || 0;
+    const otRatio = ct25>0? (ot25/ct25*100).toFixed(1) : '-';
+    const prod = deptData[f]?.prod || 0;
+    const cost25 = (payroll[f]['COMPANY COST']?.[2025]?.[13] || 0)/1000;
+    const chgCls = parseFloat(chg)>10?'red':(parseFloat(chg)>5?'highlight':'green');
+    html+=`<tr><td>${isVN?'<span class="tag tag-vn">VN</span>':'<span class="tag tag-id">ID</span>'}${f}</td><td>${isVN?'베트남':'인니'}</td><td>${fmt(hc)}</td><td>$${fmt(avg25,0)}</td><td class="highlight">$${fmt(avg26,0)}</td><td class="${chgCls}">${chg>0?'+':''}${chg}%</td><td>${otRatio}%</td><td>${prod}%</td><td>$${fmt(cost25,0)}K</td></tr>`;
+  });
+  html+='</table>';
+  document.getElementById('tableSummary').innerHTML=html;
+})();
+
+// ==================== CHART 2: Cost Structure ====================
+(function(){
+  const basic=[],ot=[],allow=[];
+  FTY_LIST.forEach(f=>{
+    const b=payroll[f]['BASIC SALARY']?.['2026']?.[0]||0;
+    const o=payroll[f]['OVERTIME']?.['2026']?.[0]||0;
+    const a=payroll[f]['ALLOWANCE']?.['2026']?.[0]||0;
+    const t=b+o+a;
+    basic.push(t>0?(b/t*100).toFixed(1):0);
+    ot.push(t>0?(o/t*100).toFixed(1):0);
+    allow.push(t>0?(a/t*100).toFixed(1):0);
+  });
+  new Chart(document.getElementById('chartCostStructure'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[
+        {label:'기본급 %',data:basic,backgroundColor:'#3b82f6'},
+        {label:'잔업수당 %',data:ot,backgroundColor:'#f59e0b'},
+        {label:'기타수당 %',data:allow,backgroundColor:'#10b981'}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+'%'}}},
+      scales:{x:{stacked:true},y:{stacked:true,max:100,title:{display:true,text:'%'}}}
+    }
+  });
+})();
+
+// ==================== CHART: OT vs Prod Rate Bubble ====================
+(function(){
+  const pts = FTY_LIST.map(f=>{
+    const ot25 = payroll[f]['OVERTIME']?.['2025']?.[13]||0;
+    const ct25 = payroll[f]['CONTRACT SALARY']?.['2025']?.[13]||0;
+    const otR = ct25>0? ot25/ct25*100 : 0;
+    const prodR = deptData[f]?.prod||0;
+    const hc = payroll[f]['HEADCOUNT']?.['2026']?.[0]||100;
+    return {x:prodR, y:otR, r:Math.sqrt(hc)*0.4};
+  });
+  new Chart(document.getElementById('chartOTvsProd'),{
+    type:'bubble',
+    data:{
+      datasets: FTY_LIST.map((f,i)=>({
+        label:f,
+        data:[pts[i]],
+        backgroundColor: COLORS[f]+'99',
+        borderColor: COLORS[f]
+      }))
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{font:{size:10}}}},
+      scales:{
+        x:{title:{display:true,text:'생산인력 비율 (%)'},min:55,max:90},
+        y:{title:{display:true,text:'OT 비중 (%)'}}
+      }
+    }
+  });
+})();
+
+// ==================== CHART: Headcount Trend ====================
+(function(){
+  const datasets = FTY_LIST.map(f=>{
+    const d = payroll[f]['HEADCOUNT']?.['2025']?.slice(0,11)||[];
+    const jan26 = payroll[f]['HEADCOUNT']?.['2026']?.[0];
+    return {
+      label:f, data:[...d, jan26],
+      borderColor:COLORS[f], backgroundColor:COLORS[f]+'33',
+      tension:0.3, borderWidth:2, pointRadius:2
+    };
+  });
+  new Chart(document.getElementById('chartHeadcount'),{
+    type:'line',
+    data:{labels:[...MONTHS,'26.JAN'], datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{font:{size:10}}}},
+      scales:{y:{title:{display:true,text:'명'}}}
+    }
+  });
+})();
+
+// ==================== CHART: Attendance Rate ====================
+(function(){
+  const hc=[],aw=[],rate=[];
+  FTY_LIST.forEach(f=>{
+    const h=payroll[f]['HEADCOUNT']?.['2026']?.[0]||0;
+    const w=payroll[f]['AVG WORKER']?.['2026']?.[0]||0;
+    hc.push(h); aw.push(w); rate.push(h>0?(w/h*100).toFixed(1):0);
+  });
+  new Chart(document.getElementById('chartAttendance'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[
+        {label:'HEADCOUNT',data:hc,backgroundColor:'rgba(59,130,246,0.4)',borderColor:'#3b82f6',borderWidth:1},
+        {label:'AVG WORKER',data:aw,backgroundColor:'rgba(16,185,129,0.4)',borderColor:'#10b981',borderWidth:1},
+        {label:'실근무율 (%)',data:rate,type:'line',yAxisID:'y1',borderColor:'#f59e0b',backgroundColor:'transparent',tension:0.3,pointRadius:4,borderWidth:2}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top'}},
+      scales:{
+        y:{title:{display:true,text:'명'}},
+        y1:{position:'right',min:80,max:105,title:{display:true,text:'%'},grid:{display:false}}
+      }
+    }
+  });
+})();
+
+// ==================== CHART: Salary Trend ====================
+(function(){
+  const datasets = FTY_LIST.map(f=>{
+    const d = payroll[f]['AVG SALARY']?.['2025']?.slice(0,11)||[];
+    return {
+      label:f, data:d,
+      borderColor:COLORS[f], tension:0.3, borderWidth:2, pointRadius:2
+    };
+  });
+  new Chart(document.getElementById('chartSalaryTrend'),{
+    type:'line',
+    data:{labels:MONTHS, datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{font:{size:10}}}},
+      scales:{y:{title:{display:true,text:'USD'}}}
+    }
+  });
+})();
+
+// ==================== CHART: YoY Change ====================
+(function(){
+  const changes = FTY_LIST.map(f=>{
+    const avg25=payroll[f]['AVG SALARY']?.['2025']?.[13]||0;
+    const avg26=payroll[f]['AVG SALARY']?.['2026']?.[0]||0;
+    return avg25>0?((avg26-avg25)/avg25*100):0;
+  });
+  new Chart(document.getElementById('chartYoY'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[{
+        label:'인건비 상승률 (%)',
+        data:changes.map(c=>c.toFixed(1)),
+        backgroundColor:changes.map(c=>c>10?'rgba(239,68,68,0.7)':c>5?'rgba(245,158,11,0.7)':'rgba(16,185,129,0.7)'),
+        borderColor:changes.map(c=>c>10?'#ef4444':c>5?'#f59e0b':'#10b981'),
+        borderWidth:1
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>ctx.parsed.y+'%'}}
+      },
+      scales:{y:{title:{display:true,text:'%'},beginAtZero:true}}
+    }
+  });
+})();
+
+// ==================== HEATMAP: Salary Distribution ====================
+(function(){
+  // Group salary ranges by $50 increments
+  const grouped = [];
+  const gLabels = [];
+  for(let i=0;i<salaryRanges.length;i+=2){
+    gLabels.push(salaryRanges[i]+(i+1<salaryRanges.length?'~'+(salaryRanges[i]+49):'+'));
+    grouped.push([i, Math.min(i+1,salaryRanges.length-1)]);
+  }
+
+  // Order: ID bottom → VN top (low cost → high cost)
+  const heatOrder = ['PIM','HJ','PESAT','QT','DN','PIT','PI5','PI3','PI12'];
+  const countryMap = {PIM:'🇮🇩',HJ:'🇮🇩',PESAT:'🇮🇩',QT:'🇻🇳',DN:'🇻🇳',PIT:'🇻🇳',PI5:'🇻🇳',PI3:'🇻🇳',PI12:'🇻🇳'};
+
+  // Build heatmap data (percentage-based per factory for fair comparison)
+  const heatData = {};
+  let globalMax = 0;
+  heatOrder.forEach(f=>{
+    const raw = grouped.map(([i1,i2])=>(salaryDist[f]?.[i1]||0)+(i1!==i2?(salaryDist[f]?.[i2]||0):0));
+    const total = raw.reduce((a,b)=>a+b,0);
+    const pcts = raw.map(v=>total>0? v/total*100 : 0);
+    heatData[f] = {raw, pcts, total};
+    pcts.forEach(p=>{if(p>globalMax) globalMax=p;});
+  });
+
+  // Color scale function: dark blue → amber → bright red
+  function heatColor(pct){
+    if(pct===0) return '#1e293b';
+    const ratio = Math.min(pct/globalMax, 1);
+    if(ratio<0.15) return `rgba(30,58,138,${0.3+ratio*3})`;
+    if(ratio<0.35) return `rgba(59,130,246,${0.5+ratio})`;
+    if(ratio<0.55) return `rgba(245,158,11,${0.5+ratio*0.5})`;
+    if(ratio<0.75) return `rgba(249,115,22,${0.6+ratio*0.3})`;
+    return `rgba(239,68,68,${0.7+ratio*0.3})`;
+  }
+
+  // Build HTML table heatmap
+  let html = '<table style="border-collapse:separate;border-spacing:2px;">';
+  // Header
+  html += '<tr><th style="text-align:left;min-width:80px;background:transparent;"></th>';
+  gLabels.forEach(l=>{
+    html += `<th style="font-size:9px;padding:4px 2px;min-width:42px;writing-mode:vertical-lr;text-orientation:mixed;height:60px;background:#1e293b;color:#94a3b8;">${l}</th>`;
+  });
+  html += '<th style="font-size:10px;padding:4px 8px;background:transparent;color:#94a3b8;">TOTAL</th></tr>';
+
+  // Data rows
+  heatOrder.forEach(f=>{
+    const d = heatData[f];
+    const isID = ID_FTY.includes(f);
+    html += `<tr><td style="text-align:left;padding:4px 8px;font-weight:700;font-size:12px;color:#f8fafc;white-space:nowrap;border:none;">`;
+    html += `<span class="tag ${isID?'tag-id':'tag-vn'}">${isID?'ID':'VN'}</span>${f}</td>`;
+    d.pcts.forEach((p,i)=>{
+      const bg = heatColor(p);
+      const val = d.raw[i];
+      const textColor = p > globalMax*0.3 ? '#f8fafc' : (val>0?'#94a3b8':'transparent');
+      html += `<td style="background:${bg};color:${textColor};text-align:center;font-size:10px;font-weight:${p>globalMax*0.5?'700':'400'};padding:6px 2px;border-radius:3px;border:none;min-width:42px;" title="${f}: ${val}명 (${p.toFixed(1)}%)">${val>0?val:''}</td>`;
+    });
+    html += `<td style="text-align:center;font-size:11px;font-weight:700;color:#f59e0b;border:none;">${d.total.toLocaleString()}</td>`;
+    html += '</tr>';
+  });
+
+  // Legend row
+  html += '<tr><td colspan="'+(gLabels.length+2)+'" style="border:none;padding:10px 0 0;"><div style="display:flex;align-items:center;gap:8px;justify-content:center;">';
+  html += '<span style="font-size:10px;color:#64748b;">낮음</span>';
+  ['#1e3a8a55','#3b82f6aa','#f59e0bbb','#f97316cc','#ef4444ee'].forEach(c=>{
+    html += `<div style="width:24px;height:12px;background:${c};border-radius:2px;"></div>`;
+  });
+  html += '<span style="font-size:10px;color:#64748b;">높음 (인원 집중도)</span></div></td></tr>';
+  html += '</table>';
+
+  document.getElementById('heatmapContainer').innerHTML = html;
+
+  // ---- Peak Range Summary Table ----
+  let tblHtml = '<table><tr><th>법인</th><th>피크 구간</th><th>피크 인원</th><th>피크 비중</th><th>중위 구간</th></tr>';
+  heatOrder.reverse().forEach(f=>{
+    const d = heatData[f];
+    const maxIdx = d.pcts.indexOf(Math.max(...d.pcts));
+    const peakLabel = gLabels[maxIdx];
+    const peakCount = d.raw[maxIdx];
+    const peakPct = d.pcts[maxIdx].toFixed(1);
+    // Median: find cumulative 50%
+    let cum = 0;
+    let medIdx = 0;
+    for(let i=0;i<d.raw.length;i++){
+      cum += d.raw[i];
+      if(cum >= d.total/2){ medIdx=i; break; }
+    }
+    const isID = ID_FTY.includes(f);
+    tblHtml += `<tr><td><span class="tag ${isID?'tag-id':'tag-vn'}">${isID?'ID':'VN'}</span>${f}</td><td class="highlight">$${peakLabel}</td><td>${peakCount}명</td><td>${peakPct}%</td><td>$${gLabels[medIdx]}</td></tr>`;
+  });
+  tblHtml += '</table>';
+  document.getElementById('tablePeakRange').innerHTML = tblHtml;
+
+  // ---- VN vs ID Comparison Chart (normalized) ----
+  const vnTotal = [], idTotal = [];
+  grouped.forEach(([i1,i2],gi)=>{
+    let vn=0, id=0;
+    VN_FTY.forEach(f=>{vn+=(salaryDist[f]?.[i1]||0)+(i1!==i2?(salaryDist[f]?.[i2]||0):0);});
+    ID_FTY.forEach(f=>{id+=(salaryDist[f]?.[i1]||0)+(i1!==i2?(salaryDist[f]?.[i2]||0):0);});
+    vnTotal.push(vn); idTotal.push(id);
+  });
+  const vnSum = vnTotal.reduce((a,b)=>a+b,0);
+  const idSum = idTotal.reduce((a,b)=>a+b,0);
+
+  new Chart(document.getElementById('chartDistCompare'),{
+    type:'line',
+    data:{
+      labels: gLabels,
+      datasets:[
+        {label:'🇻🇳 VN (비율)', data:vnTotal.map(v=>(v/vnSum*100).toFixed(1)), borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.15)', fill:true, tension:0.4, borderWidth:2, pointRadius:2},
+        {label:'🇮🇩 ID (비율)', data:idTotal.map(v=>(v/idSum*100).toFixed(1)), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.15)', fill:true, tension:0.4, borderWidth:2, pointRadius:2}
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top'},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+'%'}}},
+      scales:{x:{ticks:{font:{size:9},maxRotation:45}},y:{title:{display:true,text:'%'},beginAtZero:true}}
+    }
+  });
+
+  // ---- Department-level salary data ----
+  const deptSalaryData = {
+    PI12:{groups:{PROD:[15,2,5,17,42,77,198,300,128,69,43,38,27,12,1,0,1,14],NON_PROD:[2,0,0,6,10,16,40,31,16,6,12,6,7,5,3,2,3,9],OFFICE:[1,0,0,0,1,2,2,2,4,4,4,3,7,1,3,1,1,13]},depts:{SEWING:[15,2,5,14,38,63,171,277,115,58,37,35,27,11,1,0,1,10],CUTTING:[0,0,0,0,2,9,8,9,2,4,2,1,0,1,0,0,0,1],FINISHING:[0,0,0,3,2,5,19,14,11,7,4,2,0,0,0,0,0,3],QCQA:[2,0,0,1,6,11,36,24,4,1,4,2,2,2,1,0,1,1],MECHANIC:[0,0,0,0,0,1,1,0,0,1,2,1,3,3,1,0,0,4],SAMPLE:[0,0,0,0,0,2,2,3,8,2,3,2,2,0,0,2,1,3],WAREHOUSE:[0,0,0,2,2,1,1,3,2,1,1,0,0,0,0,0,1,1],ETC:[0,0,0,3,2,1,0,1,2,1,2,1,0,0,1,0,0,0],OFFICE:[1,0,0,0,1,2,2,2,4,4,4,3,7,1,3,1,1,13]}},
+    PI3:{groups:{PROD:[35,1,3,15,53,300,623,155,58,18,6,5,1,1,1,4,5,12],NON_PROD:[3,0,2,2,9,49,32,13,16,9,12,6,4,3,3,0,2,6],OFFICE:[0,0,0,0,0,4,2,2,6,4,1,1,1,3,2,4,1,15]},depts:{SEWING:[32,1,3,13,44,259,588,142,52,18,6,3,0,0,1,4,5,10],CUTTING:[2,0,0,0,2,14,1,4,2,0,0,0,1,0,0,0,0,1],FINISHING:[1,0,0,2,7,27,34,9,4,0,0,2,0,1,0,0,0,1],QCQA:[2,0,1,1,2,45,24,7,4,2,4,4,3,0,1,0,0,3],MECHANIC:[0,0,0,0,0,1,1,0,2,4,4,2,0,1,0,0,0,1],SAMPLE:[1,0,0,0,0,0,2,5,10,1,3,0,1,1,1,0,2,2],WAREHOUSE:[0,0,1,1,2,3,2,1,0,1,0,0,0,1,1,0,0,0],ETC:[0,0,0,0,5,0,3,0,0,1,1,0,0,0,0,0,0,0],OFFICE:[0,0,0,0,0,4,2,2,6,4,1,1,1,3,2,4,1,15]}},
+    PI5:{groups:{PROD:[24,4,25,68,105,354,108,30,6,6,4,2,2,0,2,0,4,5],NON_PROD:[5,0,2,4,7,19,7,11,30,15,7,3,3,5,0,3,0,9],OFFICE:[2,0,0,0,0,0,1,4,2,1,3,3,1,0,0,1,1,3]},depts:{SEWING:[22,4,21,63,92,334,92,24,5,5,4,1,2,0,2,0,2,4],CUTTING:[1,0,0,2,9,3,7,3,1,0,0,1,0,0,0,0,0,1],FINISHING:[1,0,4,3,4,17,9,3,0,1,0,0,0,0,0,0,2,0],QCQA:[0,0,1,1,0,16,5,3,3,0,3,0,3,2,0,0,0,1],MECHANIC:[0,0,1,1,0,0,1,1,1,3,0,1,0,2,0,0,0,0],SAMPLE:[5,0,0,0,0,0,1,7,26,12,3,1,0,1,0,3,0,7],WAREHOUSE:[0,0,0,0,3,3,0,0,0,0,0,0,0,0,0,0,0,1],ETC:[0,0,0,2,4,0,0,0,0,0,1,1,0,0,0,0,0,0],OFFICE:[2,0,0,0,0,0,1,4,2,1,3,3,1,0,0,1,1,3]}},
+    PIT:{groups:{PROD:[7,3,15,15,32,77,165,166,27,9,4,3,0,2,5,8,0,5],NON_PROD:[3,1,3,6,37,42,7,10,18,4,4,1,4,2,2,0,0,7],OFFICE:[1,1,0,2,3,2,4,6,1,3,2,0,2,2,0,0,1,6]},depts:{SEWING:[5,3,13,7,11,43,160,163,26,9,4,0,0,2,5,8,0,4],CUTTING:[0,0,0,0,6,7,2,2,0,0,0,0,0,0,0,0,0,1],FINISHING:[2,0,2,8,15,27,3,1,1,0,0,3,0,0,0,0,0,0],QCQA:[1,1,1,6,26,27,2,1,2,0,1,0,3,1,0,0,0,3],MECHANIC:[0,0,0,0,1,0,0,3,5,1,1,0,0,0,1,0,0,1],SAMPLE:[0,0,0,0,3,6,4,5,10,3,2,1,1,1,1,0,0,2],WAREHOUSE:[0,0,1,0,4,8,0,0,0,0,0,0,0,0,0,0,0,1],ETC:[2,0,1,0,3,1,1,1,1,0,0,0,0,0,0,0,0,0],OFFICE:[1,1,0,2,3,2,4,6,1,3,2,0,2,2,0,0,1,6]}},
+    DN:{groups:{PROD:[20,5,25,86,161,125,53,2,0,4,5,7,2,0,0,2,1,2],NON_PROD:[7,1,4,16,26,17,14,8,6,8,2,1,2,1,0,1,0,4],OFFICE:[0,0,0,0,3,5,4,5,6,2,3,2,0,0,0,0,4,4]},depts:{SEWING:[18,5,22,62,134,115,51,2,0,2,4,4,2,0,0,2,1,1],CUTTING:[1,0,1,6,8,2,2,0,0,0,0,1,0,0,0,0,0,1],FINISHING:[1,0,2,18,19,8,0,0,0,2,1,2,0,0,0,0,0,0],QCQA:[2,0,1,6,21,12,4,4,0,3,1,1,0,0,0,0,0,1],MECHANIC:[0,0,0,0,0,0,4,1,2,3,0,0,0,0,0,0,0,1],SAMPLE:[0,0,1,1,3,3,4,3,4,2,1,0,1,1,0,0,0,2],WAREHOUSE:[5,1,1,4,1,1,2,0,0,0,0,0,1,0,0,0,0,0],ETC:[0,0,1,5,1,1,0,0,0,0,0,0,0,0,0,1,0,0],OFFICE:[0,0,0,0,3,5,4,5,6,2,3,2,0,0,0,0,4,4]}},
+    QT:{groups:{PROD:[23,6,8,31,60,120,27,3,5,5,2,4,0,0,0,0,2,1],NON_PROD:[1,0,0,3,5,12,10,1,1,3,1,0,0,1,1,0,0,0],OFFICE:[0,0,1,0,0,2,1,2,0,4,4,1,0,1,0,0,0,2]},depts:{SEWING:[23,6,8,18,50,117,27,3,5,4,2,4,0,0,0,0,2,1],CUTTING:[0,0,0,5,4,2,0,0,0,1,0,0,0,0,0,0,0,0],FINISHING:[0,0,0,8,6,1,0,0,0,0,0,0,0,0,0,0,0,0],QCQA:[0,0,0,2,0,6,7,0,0,0,1,0,0,0,0,0,0,0],MECHANIC:[0,0,0,0,0,4,1,0,0,1,0,0,0,0,1,0,0,0],SAMPLE:[0,0,0,0,3,2,0,1,1,2,0,0,0,0,0,0,0,0],WAREHOUSE:[0,0,0,1,2,0,2,0,0,0,0,0,0,0,0,0,0,0],ETC:[1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0],OFFICE:[0,0,1,0,0,2,1,2,0,4,4,1,0,1,0,0,0,2]}},
+    PESAT:{groups:{PROD:[64,15,465,950,39,9,3,1,4,3,1,0,3,0,0,0,1,1],NON_PROD:[19,7,35,124,42,9,7,2,3,4,1,0,1,0,0,0,1,2],OFFICE:[1,0,5,2,2,4,7,3,1,2,1,3,0,1,0,0,1,3]},depts:{SEWING:[57,13,359,867,26,3,1,1,4,0,1,0,3,0,0,0,0,0],CUTTING:[3,0,31,19,4,1,0,0,0,1,0,0,0,0,0,0,1,0],FINISHING:[4,2,75,64,9,5,2,0,0,2,0,0,0,0,0,0,0,1],QCQA:[18,7,20,103,3,4,4,1,1,1,1,0,0,0,0,0,0,2],MECHANIC:[1,0,1,3,18,3,3,0,1,0,0,0,1,0,0,0,1,0],SAMPLE:[0,0,0,3,14,1,0,0,1,2,0,0,0,0,0,0,0,0],WAREHOUSE:[0,0,14,9,0,0,0,1,0,1,0,0,0,0,0,0,0,0],ETC:[0,0,0,6,7,1,0,0,0,0,0,0,0,0,0,0,0,0],OFFICE:[1,0,5,2,2,4,7,3,1,2,1,3,0,1,0,0,1,3]}},
+    HJ:{groups:{PROD:[130,36,95,2323,120,12,34,9,4,1,0,2,0,0,1,0,0,1],NON_PROD:[28,1,16,297,72,16,2,4,4,1,0,1,2,0,0,0,0,1],OFFICE:[3,1,2,15,22,6,10,5,4,4,0,1,1,0,0,0,1,3]},depts:{SEWING:[99,35,59,2069,107,10,34,6,2,1,0,1,0,0,1,0,0,0],CUTTING:[2,0,26,83,3,1,0,2,2,0,0,0,0,0,0,0,0,1],FINISHING:[29,1,10,171,10,1,0,1,0,0,0,1,0,0,0,0,0,0],QCQA:[3,1,11,215,22,7,0,4,1,0,0,0,0,0,0,0,0,1],MECHANIC:[2,0,2,16,4,6,2,0,2,0,0,1,0,0,0,0,0,0],SAMPLE:[0,0,1,32,39,0,0,0,0,0,0,0,1,0,0,0,0,0],WAREHOUSE:[3,0,0,31,1,1,0,0,1,1,0,0,0,0,0,0,0,0],ETC:[20,0,2,3,6,2,0,0,0,0,0,0,1,0,0,0,0,0],OFFICE:[3,1,2,15,22,6,10,5,4,4,0,1,1,0,0,0,1,3]}},
+    PIM:{groups:{PROD:[95,985,30,19,5,3,1,5,2,0,0,1,0,0,0,0,2,1],NON_PROD:[20,168,29,23,10,6,2,2,1,0,0,0,1,1,1,0,1,0],OFFICE:[1,0,8,5,7,2,0,1,1,0,0,0,0,0,0,1,0,0]},depts:{SEWING:[77,778,14,14,3,3,1,4,2,0,0,1,0,0,0,0,2,1],CUTTING:[0,72,12,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0],FINISHING:[18,135,4,3,1,0,0,1,0,0,0,0,0,0,0,0,0,0],QCQA:[17,107,12,7,3,1,0,1,0,0,0,0,1,0,1,0,1,0],MECHANIC:[1,1,4,7,1,3,1,0,1,0,0,0,0,0,0,0,0,0],SAMPLE:[0,5,0,5,5,1,1,1,0,0,0,0,0,1,0,0,0,0],WAREHOUSE:[1,37,5,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0],ETC:[1,18,8,3,0,1,0,0,0,0,0,0,0,0,0,0,0,0],OFFICE:[1,0,8,5,7,2,0,1,1,0,0,0,0,0,0,1,0,0]}}
+  };
+
+  const DEPT_LIST = ['SEWING','CUTTING','FINISHING','QCQA','MECHANIC','SAMPLE','WAREHOUSE','ETC','OFFICE'];
+  const DEPT_GROUPS = {
+    ALL:{label:'전체',depts:DEPT_LIST},
+    PROD:{label:'생산',depts:['SEWING','CUTTING','FINISHING']},
+    NON_PROD:{label:'비생산',depts:['QCQA','MECHANIC','SAMPLE','WAREHOUSE','ETC']},
+    OFFICE:{label:'오피스',depts:['OFFICE']}
+  };
+  const DEPT_COLORS = {
+    SEWING:'#3b82f6',CUTTING:'#f59e0b',FINISHING:'#10b981',
+    QCQA:'#a855f7',MECHANIC:'#ec4899',SAMPLE:'#06b6d4',
+    WAREHOUSE:'#84cc16',ETC:'#64748b',OFFICE:'#ef4444'
+  };
+
+  const lineStyles = {
+    PI12:{border:'#3b82f6',dash:[]}, PI3:{border:'#60a5fa',dash:[]}, PI5:{border:'#93c5fd',dash:[]},
+    PIT:{border:'#2563eb',dash:[6,3]}, DN:{border:'#06b6d4',dash:[6,3]}, QT:{border:'#22d3ee',dash:[6,3]},
+    PESAT:{border:'#f59e0b',dash:[2,2]}, HJ:{border:'#fbbf24',dash:[2,2]}, PIM:{border:'#f97316',dash:[2,2]}
+  };
+
+  // State
+  const activeFactories = new Set(FTY_LIST);
+  let activeDepts = new Set(DEPT_LIST); // all departments active by default
+
+  // Compute distribution data for given factory + dept filter
+  function computeDistData(fty, deptFilter){
+    const dd = deptSalaryData[fty]?.depts || {};
+    const combined = new Array(gLabels.length).fill(0);
+    deptFilter.forEach(d => {
+      const arr = dd[d];
+      if(arr) arr.forEach((v,i) => combined[i] += v);
+    });
+    const total = combined.reduce((a,b)=>a+b,0);
+    return combined.map(v => total > 0 ? (v/total*100) : 0);
+  }
+
+  // Build chart
+  const ftyChart = new Chart(document.getElementById('chartDistByFactory'),{
+    type:'line',
+    data:{
+      labels: gLabels,
+      datasets: FTY_LIST.map(f=>({
+        label:(VN_FTY.includes(f)?'🇻🇳 ':'🇮🇩 ')+f,
+        data: computeDistData(f, [...activeDepts]).map(v=>v.toFixed(1)),
+        borderColor:lineStyles[f].border,
+        borderDash:lineStyles[f].dash,
+        backgroundColor:'transparent',
+        tension:0.4, borderWidth:2.5, pointRadius:3, pointHoverRadius:6,
+        hidden:false
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label:ctx=>ctx.dataset.label+': '+ctx.parsed.y+'%',
+            title:ctx=>'급여구간: $'+ctx[0].label
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{font:{size:9},maxRotation:45},title:{display:true,text:'급여 구간 (USD)'}},
+        y:{title:{display:true,text:'비율 (%)'},beginAtZero:true}
+      }
+    }
+  });
+
+  function refreshChartData(){
+    FTY_LIST.forEach((f,i)=>{
+      ftyChart.data.datasets[i].data = computeDistData(f, [...activeDepts]).map(v=>v.toFixed(1));
+    });
+    ftyChart.update();
+  }
+
+  // ---- Factory filter buttons ----
+  const btnContainer = document.getElementById('ftyFilterBtns');
+
+  const allBtn = document.createElement('button');
+  allBtn.textContent = 'ALL';
+  allBtn.style.cssText = 'padding:5px 12px;border-radius:4px;border:1px solid #f59e0b;background:#f59e0b;color:#0f172a;font-size:11px;font-weight:700;cursor:pointer;';
+  allBtn.onclick = ()=>{
+    FTY_LIST.forEach((f,i)=>{ ftyChart.data.datasets[i].hidden=false; activeFactories.add(f); });
+    ftyChart.update(); updateFtyBtnStyles();
+  };
+  btnContainer.appendChild(allBtn);
+
+  [['VN',VN_FTY,'#3b82f6'],['ID',ID_FTY,'#f59e0b']].forEach(([label,list,color])=>{
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.style.cssText = `padding:5px 12px;border-radius:4px;border:1px solid ${color};background:transparent;color:${color};font-size:11px;font-weight:700;cursor:pointer;`;
+    btn.onclick = ()=>{
+      FTY_LIST.forEach((f,i)=>{ const show=list.includes(f); ftyChart.data.datasets[i].hidden=!show; show?activeFactories.add(f):activeFactories.delete(f); });
+      ftyChart.update(); updateFtyBtnStyles();
+    };
+    btnContainer.appendChild(btn);
+  });
+
+  FTY_LIST.forEach((f,i)=>{
+    const isID = ID_FTY.includes(f);
+    const btn = document.createElement('button');
+    btn.textContent = (isID?'🇮🇩 ':'🇻🇳 ')+f;
+    btn.id = 'btn_'+f;
+    btn.style.cssText = `padding:5px 10px;border-radius:4px;border:1px solid ${lineStyles[f].border};background:${lineStyles[f].border};color:#fff;font-size:11px;font-weight:600;cursor:pointer;transition:all 0.2s;`;
+    btn.onclick = ()=>{
+      const h = ftyChart.data.datasets[i].hidden;
+      ftyChart.data.datasets[i].hidden = !h;
+      h ? activeFactories.add(f) : activeFactories.delete(f);
+      ftyChart.update(); updateFtyBtnStyles();
+    };
+    btnContainer.appendChild(btn);
+  });
+
+  function updateFtyBtnStyles(){
+    FTY_LIST.forEach(f=>{
+      const btn = document.getElementById('btn_'+f);
+      if(activeFactories.has(f)){ btn.style.background=lineStyles[f].border; btn.style.color='#fff'; }
+      else { btn.style.background='transparent'; btn.style.color=lineStyles[f].border; }
+    });
+  }
+
+  // ---- Department filter buttons ----
+  const deptBtnContainer = document.getElementById('deptFilterBtns');
+
+  // Group buttons: ALL / PROD / NON-PROD / OFFICE
+  Object.entries(DEPT_GROUPS).forEach(([key,{label,depts}])=>{
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    btn.id = 'deptgrp_'+key;
+    const isAll = key==='ALL';
+    btn.style.cssText = `padding:5px 12px;border-radius:4px;border:1px solid ${isAll?'#f59e0b':'#64748b'};background:${isAll?'#f59e0b':'transparent'};color:${isAll?'#0f172a':'#94a3b8'};font-size:11px;font-weight:700;cursor:pointer;`;
+    btn.onclick = ()=>{
+      activeDepts = new Set(depts);
+      refreshChartData();
+      updateDeptBtnStyles();
+    };
+    deptBtnContainer.appendChild(btn);
+  });
+
+  // Separator
+  const sep = document.createElement('span');
+  sep.style.cssText = 'width:1px;height:20px;background:#334155;margin:0 4px;';
+  deptBtnContainer.appendChild(sep);
+
+  // Individual dept buttons
+  DEPT_LIST.forEach(d=>{
+    const btn = document.createElement('button');
+    btn.textContent = d;
+    btn.id = 'deptbtn_'+d;
+    btn.style.cssText = `padding:5px 10px;border-radius:4px;border:1px solid ${DEPT_COLORS[d]};background:${DEPT_COLORS[d]};color:#fff;font-size:10px;font-weight:600;cursor:pointer;transition:all 0.2s;`;
+    btn.onclick = ()=>{
+      if(activeDepts.has(d)) activeDepts.delete(d); else activeDepts.add(d);
+      if(activeDepts.size===0) activeDepts = new Set(DEPT_LIST); // prevent empty
+      refreshChartData();
+      updateDeptBtnStyles();
+    };
+    deptBtnContainer.appendChild(btn);
+  });
+
+  function updateDeptBtnStyles(){
+    DEPT_LIST.forEach(d=>{
+      const btn = document.getElementById('deptbtn_'+d);
+      if(activeDepts.has(d)){ btn.style.background=DEPT_COLORS[d]; btn.style.color='#fff'; }
+      else { btn.style.background='transparent'; btn.style.color=DEPT_COLORS[d]; }
+    });
+    // Update group highlights
+    Object.entries(DEPT_GROUPS).forEach(([key,{depts}])=>{
+      const btn = document.getElementById('deptgrp_'+key);
+      const match = depts.length===activeDepts.size && depts.every(d=>activeDepts.has(d));
+      btn.style.background = match ? '#f59e0b' : 'transparent';
+      btn.style.color = match ? '#0f172a' : '#94a3b8';
+      btn.style.borderColor = match ? '#f59e0b' : '#64748b';
+    });
+  }
+})();
+
+// ==================== CHART: Production Ratio ====================
+(function(){
+  new Chart(document.getElementById('chartProdRatio'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[
+        {label:'생산 (PROD)',data:FTY_LIST.map(f=>deptData[f]?.prod||0),backgroundColor:'#3b82f6'},
+        {label:'비생산 (NON-PROD)',data:FTY_LIST.map(f=>deptData[f]?.nonprod||0),backgroundColor:'#f59e0b'},
+        {label:'오피스 (OFFICE)',data:FTY_LIST.map(f=>deptData[f]?.office||0),backgroundColor:'#64748b'}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{position:'top'}},
+      scales:{x:{stacked:true,max:100,title:{display:true,text:'%'}},y:{stacked:true}}
+    }
+  });
+})();
+
+// ==================== TABLE: Non-Prod ====================
+(function(){
+  const sorted = FTY_LIST.map(f=>({f,np:deptData[f]?.nonprod||0})).sort((a,b)=>b.np-a.np);
+  let html='<table><tr><th>법인</th><th>비생산%</th><th>리스크</th></tr>';
+  sorted.forEach(({f,np})=>{
+    const risk = np>30?'<span class="red">HIGH</span>':np>25?'<span class="highlight">MID</span>':'<span class="green">LOW</span>';
+    html+=`<tr><td>${f}</td><td class="${np>30?'red':np>25?'highlight':'green'}">${np.toFixed(1)}%</td><td>${risk}</td></tr>`;
+  });
+  html+='</table>';
+  document.getElementById('tableNonProd').innerHTML=html;
+})();
+
+// ==================== CHART: Total Company Cost ====================
+(function(){
+  const costs = FTY_LIST.map(f=>(payroll[f]['COMPANY COST']?.['2025']?.[13]||0)/1000);
+  new Chart(document.getElementById('chartTotalCost'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[{
+        label:'월 총인건비 ($K)',
+        data:costs.map(c=>c.toFixed(0)),
+        backgroundColor:FTY_LIST.map(f=>COLORS[f]+'99'),
+        borderColor:FTY_LIST.map(f=>COLORS[f]),
+        borderWidth:1
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'$'+ctx.parsed.y+'K'}}},
+      scales:{y:{title:{display:true,text:'$K / month'}}}
+    }
+  });
+})();
+
+// ==================== CHART: Company vs Employee Deduct ====================
+(function(){
+  const compD=[],empD=[];
+  FTY_LIST.forEach(f=>{
+    const cc=payroll[f]['COMPANY COST']?.['2025']?.[13]||0;
+    const cs=payroll[f]['CONTRACT SALARY']?.['2025']?.[13]||0;
+    const ed=payroll[f]?.['EMPLOYEE DEDUCT']||null;
+    // Company deduct = COMPANY COST - CONTRACT SALARY (approx)
+    compD.push(((cc-cs)/cc*100).toFixed(1));
+    empD.push((100-(cc-cs)/cc*100).toFixed(1));
+  });
+  new Chart(document.getElementById('chartDeductRatio'),{
+    type:'bar',
+    data:{
+      labels:FTY_LIST,
+      datasets:[
+        {label:'계약급여 비중 %',data:empD,backgroundColor:'#3b82f6'},
+        {label:'회사추가부담 비중 %',data:compD,backgroundColor:'#ef4444'}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'top'}},
+      scales:{x:{stacked:true},y:{stacked:true,max:100,title:{display:true,text:'%'}}}
+    }
+  });
+})();
+
+</script>
+</body>
+</html>
